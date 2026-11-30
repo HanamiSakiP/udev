@@ -106,20 +106,38 @@ func (a *app) titleLine(w int) string {
 }
 
 func (a *app) tabLine(w int) string {
-	var parts []string
+	return truncate(strings.Join(a.tabLabels(), " "), w)
+}
+
+// tabLabels 返回每个标签页的显示文本（含颜色）。
+func (a *app) tabLabels() []string {
+	labels := make([]string, len(tabNames))
 	for i, name := range tabNames {
 		label := fmt.Sprintf(" %d %s ", i+1, name)
 		if i == a.tab {
 			if colorOn {
-				parts = append(parts, "\x1b[48;5;24m\x1b[97m"+ansiBold+label+ansiReset)
+				labels[i] = "\x1b[48;5;24m\x1b[97m" + ansiBold + label + ansiReset
 			} else {
-				parts = append(parts, "["+label+"]")
+				labels[i] = "[" + label + "]"
 			}
 		} else {
-			parts = append(parts, dim(label))
+			labels[i] = dim(label)
 		}
 	}
-	return truncate(strings.Join(parts, " "), w)
+	return labels
+}
+
+// tabAt 根据列坐标返回命中的标签页下标。
+func (a *app) tabAt(col int) (int, bool) {
+	x := 0
+	for i, label := range a.tabLabels() {
+		w := visibleWidth(label)
+		if col >= x && col < x+w {
+			return i, true
+		}
+		x += w + 1
+	}
+	return 0, false
 }
 
 func (a *app) rule(w int) string {

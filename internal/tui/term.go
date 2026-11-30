@@ -14,9 +14,14 @@ import (
 )
 
 // key 表示一次按键。普通字符放在 ch 中，特殊键放在 name 中。
+// 鼠标事件使用 name="mouse"，坐标 x/y 为终端中的 1 基行列号。
 type key struct {
-	name string
-	ch   rune
+	name    string
+	ch      rune
+	x       int
+	y       int
+	button  int
+	release bool
 }
 
 type terminal struct {
@@ -27,6 +32,11 @@ type terminal struct {
 func isTTY(f *os.File) bool {
 	st, err := f.Stat()
 	return err == nil && st.Mode()&os.ModeCharDevice != 0
+}
+
+// Interactive 报告当前进程是否运行在交互式终端中。
+func Interactive() bool {
+	return isTTY(os.Stdin) && isTTY(os.Stdout)
 }
 
 // openTerminal 保存当前终端状态并进入 raw 模式。
@@ -110,7 +120,7 @@ func readKeys() <-chan key {
 				seq := []byte{b}
 				timer := time.NewTimer(35 * time.Millisecond)
 			collect:
-				for len(seq) < 9 {
+				for len(seq) < 32 {
 					select {
 					case nb, ok := <-raw:
 						if !ok {
@@ -205,6 +215,9 @@ func decodeByte(b byte) (key, bool) {
 }
 
 func decodeSeq(seq []byte) (key, bool) {
+	if k, ok := decodeMouseSeq(seq); ok {
+		return k, true
+	}
 	switch string(seq) {
 	case "\x1b":
 		return key{name: "esc"}, true
@@ -232,4 +245,27 @@ func decodeSeq(seq []byte) (key, bool) {
 		return key{name: "f1"}, true
 	}
 	return key{}, false
+}
+
+// decodeMouseSeq 解析 SGR 扩展鼠标序列，例如 "\x1b[<0;12;5M"。
+func decodeMouseSeq(seq []byte) (key, bool) {
+	s := string(seq)
+	if !strings.HasPrefix(s, "\x1b[<") || len(s) < 6 {
+		return key{}, false
+	}
+	last := s[len(s)-1]
+	if last != 'M' && last != 'm' {
+		return key{}, false
+	}
+	parts := strings.Split(s[3:len(s)-1], ";")
+	if len(parts) != 3 {
+		return key{}, false
+	}
+	btn, err1 := strconv.Atoi(parts[0])
+	x, err2 := strconv.Atoi(parts[1])
+	y, err3 := strconv.Atoi(parts[2])
+	if err1 != nil || err2 != nil || err3 != nil || x <= 0 || y <= 0 {
+		return key{}, false
+	}
+	return key{name: "mouse", x: x, y: y, button: btn, release: last == 'm'}, true
 }

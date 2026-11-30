@@ -31,8 +31,13 @@ var Version = "1.0.2"
 func Run(args []string) int {
 	u := ui.New()
 	if len(args) == 0 {
-		printHelp(u)
-		return 1
+		// 交互式终端下默认进入 TUI，非交互环境仍打印帮助。
+		if tui.Interactive() {
+			args = []string{"tui"}
+		} else {
+			printHelp(u)
+			return 1
+		}
 	}
 	cmd := args[0]
 	rest := args[1:]
@@ -558,6 +563,7 @@ func printHelp(u *ui.UI) {
 	help := fmt.Sprintf(`%s v%s - 一体化开发工具管理器
 
 用法: udev <命令> [选项] [工具/分组/仓库...]
+      udev               在交互式终端下直接打开 TUI
 
 命令:
   install   安装工具（优先本地备份恢复，否则在线安装）
@@ -624,6 +630,7 @@ release 选项:
 
 tui 快捷键:
   1-6 / Tab 切换页面   ↑↓ / j k 移动   Enter 执行   r 刷新   ? 帮助   q 退出
+  鼠标: 点击标签页 / 列表行 / 菜单项 / 确认按钮，双击列表行执行，滚轮滚动
   工具页: i 安装  b 备份  s 恢复  u 卸载  a 安装缺失工具
   开发工具页: a 默认全部  A 含 cargo
   仓库页: a 全部更新  c 检查更新

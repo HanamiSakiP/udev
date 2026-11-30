@@ -115,6 +115,10 @@ type app struct {
 
 	lastSizeCheck time.Time
 	releaseForce  bool
+
+	lastClick    time.Time
+	lastClickTab int
+	lastClickIdx int
 }
 
 // Run 启动 tui。调用方负责准备好配置。
@@ -139,9 +143,9 @@ func Run(ctx context.Context, cfg *config.Config, version string) error {
 	}
 	a.status = "正在检测工具状态…"
 
-	// 进入备用屏幕，退出时恢复。
-	fmt.Fprint(os.Stdout, "\x1b[?1049h\x1b[?25l\x1b[2J")
-	defer fmt.Fprint(os.Stdout, "\x1b[?25h\x1b[?1049l")
+	// 进入备用屏幕，开启鼠标上报（SGR），退出时恢复。
+	fmt.Fprint(os.Stdout, "\x1b[?1049h\x1b[?25l\x1b[2J\x1b[?1000h\x1b[?1006h")
+	defer fmt.Fprint(os.Stdout, "\x1b[?1000l\x1b[?1006l\x1b[?25h\x1b[?1049l")
 
 	a.draw()
 	a.load()
@@ -169,7 +173,11 @@ func (a *app) loop() error {
 			if !ok {
 				return nil
 			}
-			a.handleKey(k)
+			if k.name == "mouse" {
+				a.handleMouse(k)
+			} else {
+				a.handleKey(k)
+			}
 			a.dirty = true
 		case res := <-a.opDone:
 			a.finishOp(res)
